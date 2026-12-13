@@ -42,7 +42,7 @@ let key = null
 /** @returns {string} */
 function ownKey() {
   if (key) return key
-  let id = 'git-toolbox'
+  let id = 'git-toolbox-wsl'
   try {
     id = JSON.parse(readFileSync(path.join(root, 'orca-plugin.json'), 'utf8')).id || id
   } catch {}

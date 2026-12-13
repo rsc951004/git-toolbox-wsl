@@ -1,16 +1,16 @@
 {
   "manifestVersion": 2,
   "execution": "trusted-worker",
-  "id": "git-toolbox",
-  "name": "Git Toolbox",
+  "id": "git-toolbox-wsl",
+  "name": "Git Toolbox WSL",
   "version": "0.4.3",
-  "description": "A full Git panel for Orca: commit graph with branch labels, branch tree with incoming and outgoing counts, commit details and diffs, staging and commits, side-by-side merge conflict resolution, a project and worktree switcher, a status bar branch indicator and background fetch.",
+  "description": "A full Git panel for Orca: commit graph with branch labels, branch tree with incoming and outgoing counts, commit details and diffs, staging and commits, side-by-side merge conflict resolution, a project and worktree switcher, a status bar branch indicator and background fetch. It also handles projects on Orca's WSL hosts.",
   "license": "MIT",
-  "repository": "https://github.com/serhii-f8/orca-GitToolBox",
+  "repository": "https://github.com/rsc951004/git-toolbox-wsl",
   "icon": "media/icon.png",
   "cover": {
     "path": "media/cover.png",
-    "alt": "Git Toolbox panel showing a commit graph with coloured lanes, a branch tree and commit details"
+    "alt": "Git Toolbox WSL panel showing a commit graph with coloured lanes, a branch tree and commit details"
   },
   "screenshots": [
     {
@@ -53,7 +53,7 @@
     "panels": [
       {
         "id": "git",
-        "title": "Git",
+        "title": "Git Toolbox WSL",
         "icon": "branch",
         "entry": "panel/index.html"
       }
@@ -61,32 +61,32 @@
     "commands": [
       {
         "id": "gittoolbox.fetch",
-        "title": "Git Toolbox: Fetch",
+        "title": "Git Toolbox WSL: Fetch",
         "when": "workspace"
       },
       {
         "id": "gittoolbox.pull",
-        "title": "Git Toolbox: Update (Pull)",
+        "title": "Git Toolbox WSL: Update (Pull)",
         "when": "workspace"
       },
       {
         "id": "gittoolbox.push",
-        "title": "Git Toolbox: Push",
+        "title": "Git Toolbox WSL: Push",
         "when": "workspace"
       },
       {
         "id": "gittoolbox.showLog",
-        "title": "Git Toolbox: Show Log",
+        "title": "Git Toolbox WSL: Show Log",
         "when": "workspace"
       },
       {
         "id": "gittoolbox.showChanges",
-        "title": "Git Toolbox: Show Changes",
+        "title": "Git Toolbox WSL: Show Changes",
         "when": "workspace"
       },
       {
         "id": "gittoolbox.switch",
-        "title": "Git Toolbox: Switch Project or Worktree"
+        "title": "Git Toolbox WSL: Switch Project or Worktree"
       }
     ],
     "keybindings": [
@@ -105,7 +105,7 @@
         "id": "branch",
         "text": "Git",
         "icon": "branch",
-        "tooltip": "Git Toolbox: click to fetch",
+        "tooltip": "Git Toolbox WSL: click to fetch",
         "command": "gittoolbox.fetch"
       }
     ],
@@ -177,5 +177,6 @@
     {
       "kind": "settings:own"
     }
-  ]
+  ],
+  "publisher": "rsc951004"
 }

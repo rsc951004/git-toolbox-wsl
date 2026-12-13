@@ -1,4 +1,4 @@
-// Git Toolbox panel: branch tree, commit graph log, commit details and local changes.
+// Git Toolbox WSL panel: branch tree, commit graph log, commit details and local changes.
 // Every git call goes to the plugin's worker through orca.plugin.request.
 import { createGraph } from './graph.js'
 import { createConflictUI } from './mergeview.js'
@@ -1701,7 +1701,7 @@ async function checkout(ref, opts = {}) {
         ok: 'Stash and Checkout'
       })
       if (!ok) return
-      if (await tryAct('stash', { message: `Git Toolbox: before checkout ${ref}` }, { quiet: true, refresh: false })) {
+      if (await tryAct('stash', { message: `Git Toolbox WSL: before checkout ${ref}` }, { quiet: true, refresh: false })) {
         await tryAct('checkout', { ref, ...opts }, { success: `Checked out ${ref}. Your changes are in the stash.` })
       }
     } else toastError('Checkout failed', err)

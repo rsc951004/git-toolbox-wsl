@@ -1,5 +1,5 @@
 {
-  "name": "orca-git-toolbox",
+  "name": "git-toolbox-wsl",
   "private": true,
   "type": "module",
   "scripts": {

@@ -1591,6 +1591,7 @@ function updateCommitButtons() {
   for (const b of [$('#commitBtn'), $('#commitPushBtn')]) /** @type {HTMLButtonElement} */ (b).disabled = !any && !amend
   $('#commitBtn').textContent = amend ? 'Amend commit' : g.staged.length ? `Commit ${g.staged.length} staged` : 'Commit'
   $('#commitPushBtn').textContent = amend ? 'Amend and push' : 'Commit and push'
+  renderGenerate()
 }
 
 async function onChangesClick(e) {
@@ -1700,6 +1701,46 @@ async function showWorkingDiff(f, { quiet = false } = {}) {
   } catch (err) {
     $('.diff', pane).innerHTML = `<div class="info">${esc(err.message)}</div>`
   }
+}
+
+// One generation at a time, remembered by repository so the answer lands only where it was asked.
+let generating = null
+function renderGenerate() {
+  const btn = /** @type {HTMLButtonElement} */ ($('#generateBtn'))
+  const busy = !!generating && generating.repo === state.repo
+  btn.disabled = busy
+  btn.textContent = busy ? 'Generating…' : 'Generate message'
+}
+
+async function generate() {
+  const repo = state.repo
+  if (!repo || generating?.repo === repo) return
+  if (generating) clearTimeout(generating.timer)
+  // Should the worker stop before answering, the button must not stay busy.
+  generating = { repo, timer: setTimeout(() => onGenerated({ repo, error: 'No answer from the script' }), 320_000) }
+  renderGenerate()
+  try {
+    await req('commit.generate')
+  } catch (err) {
+    onGenerated({ repo, error: err?.message ?? String(err) })
+  }
+}
+
+async function onGenerated({ repo, message, error }) {
+  if (generating?.repo !== repo) return
+  clearTimeout(generating.timer)
+  generating = null
+  renderGenerate()
+  if (error) return toast('Could not generate the message', error, { error: true })
+  if (repo !== state.repo) return
+  const field = /** @type {HTMLTextAreaElement} */ ($('#commitMessage'))
+  if (field.value.trim()) {
+    const ok = await ask({ title: 'Replace the message you wrote?', message: message.split('\n').slice(0, 3).join('\n'), ok: 'Replace' })
+    if (!ok || repo !== state.repo) return
+  }
+  field.value = message
+  updateSubjectHint()
+  setTab('changes')
 }
 
 async function commit(push) {
@@ -1967,7 +2008,8 @@ function renderSwitcherButton() {
   const btn = $('#switcher')
   $('.proj', btn).textContent = w?.project ?? (w ? '' : 'Choose a repository')
   $('.wt', btn).textContent = w ? w.name : ''
-  $('.wt', btn).classList.toggle('hidden', !w || w.name === w.project)
+  // Orca names most worktrees after their branch, which the chip beside this button already shows.
+  $('.wt', btn).classList.toggle('hidden', !w || w.name === w.project || w.name === state.branches?.head.branch)
   btn.title = w ? `${w.project ?? ''} / ${w.name}\n${w.path}\nSwitch project or worktree (Ctrl/Cmd+K)` : 'Switch project or worktree (Ctrl/Cmd+K)'
 }
 
@@ -2328,6 +2370,7 @@ function wire() {
       { label: 'Show all conflicts…', run: () => void conflictsUI.openDialog() }
     ])
   })
+  $('#generateBtn').addEventListener('click', () => void generate())
   $('#commitBtn').addEventListener('click', () => void commit(false))
   $('#commitPushBtn').addEventListener('click', () => void commit(true))
   $('#amend').addEventListener('change', () => void onAmendToggle())
@@ -2402,6 +2445,7 @@ async function init() {
     clearTimeout(changedTimer)
     changedTimer = setTimeout(() => void refreshAll(), 300)
   })
+  orca.plugin.on('commit.message', (payload) => void onGenerated(payload ?? {}))
   orca.on('workspace.changed', () => scheduleWorkspaces())
   orca.plugin.on('workspaces.updated', () => scheduleWorkspaces())
   // A view asked for by a command: the post when the panel is open, collected below when it was not.

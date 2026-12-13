@@ -48,6 +48,7 @@ the right sidebar under the branch icon.
 
 - Conflicts, staged, changed and new files, each with stage, unstage and roll back.
 - A diff preview that stays open and updates in place while you work.
+- **Generate message** fills the box from your own commit script (setting *Commit message script*, a Linux path). The script runs inside WSL with `--dry-run --force` and prints the proposal between two lines of dashes; you review it before committing.
 - Commit, amend, and commit and push (Ctrl/Cmd+Enter commits); the message box shows the subject length against 72
   characters.
 - During a merge, rebase, cherry-pick, revert or `git am`, a banner shows its state and offers to abort it.

@@ -18,6 +18,7 @@ import {
 } from './git.mjs'
 import { conflictInfo, operationInProgress, readConflict, resolveSide, writeResolved } from './conflicts.mjs'
 import { revealPanel } from './reveal.mjs'
+import { createHosts } from './hosts.mjs'
 
 const MAX_DIFF_BYTES = 768 * 1024
 const NETWORK_TIMEOUT = 180_000
@@ -106,13 +107,14 @@ let resolving = null
  * rest in the background, after which the panel hears `workspaces.updated` and asks again.
  * @param {any} orca
  */
-async function listWorkspaces(orca) {
-  const [{ workspaces }, context] = await Promise.all([
+async function listWorkspaces(orca, hosts) {
+  const [{ workspaces }, context, remote] = await Promise.all([
     orca.host.call('workspace.list'),
-    orca.host.call('workspace.readContext').catch(() => null)
+    orca.host.call('workspace.readContext').catch(() => null),
+    hosts.list()
   ])
   const usable = workspaces.filter((w) => !w.hostId || w.hostId === 'local')
-  const candidates = focusCandidates(usable, context)
+  const candidates = focusCandidates([...usable, ...remote], context)
   const focused = candidates.length === 1 ? candidates[0] : null
   const remember = (w) => projectOf(w.path).then((info) => projectKnown.set(w.path, info))
   for (const id of candidates.slice(0, 4)) {
@@ -140,7 +142,7 @@ async function listWorkspaces(orca) {
     }
   })
   // `context` lets the panel tell "nothing focused" (Settings is open) from "focus unknown".
-  return { workspaces: enriched, focused, candidates, hasContext: !!context }
+  return { workspaces: [...enriched, ...remote], focused, candidates, hasContext: !!context }
 }
 
 /**
@@ -535,7 +537,7 @@ async function action(orca, repo, a) {
 // Status bar and auto-fetch
 
 /** @param {any} orca */
-function createStatusTracker(orca) {
+function createStatusTracker(orca, hosts) {
   /** @type {string | null} */
   let repo = null
   let name = ''
@@ -703,8 +705,8 @@ function createStatusTracker(orca) {
 
   async function focus(context) {
     try {
-      const { workspaces } = await orca.host.call('workspace.list')
-      const usable = workspaces.filter((w) => !w.hostId || w.hostId === 'local')
+      const [{ workspaces }, remote] = await Promise.all([orca.host.call('workspace.list'), hosts.list()])
+      const usable = [...workspaces.filter((w) => !w.hostId || w.hostId === 'local'), ...remote]
       if (!context) return // Settings or another full page: keep showing the last repository
       const current = usable.find((w) => w.path === repo)
       const id = matchFocused(usable, context, current?.id ?? null)
@@ -735,14 +737,15 @@ function createStatusTracker(orca) {
 
 /** @type {import('orca/worker').Activate} */
 export default async function activate(orca) {
-  const tracker = createStatusTracker(orca)
+  const hosts = createHosts({ log: (message) => orca.log(message) })
+  const tracker = createStatusTracker(orca, hosts)
 
-  orca.panels.handle('repo.context', safe(() => listWorkspaces(orca)))
+  orca.panels.handle('repo.context', safe(() => listWorkspaces(orca, hosts)))
   orca.panels.handle(
     'workspace.focus',
     safe(async (i) => {
       if (typeof i.workspaceId !== 'string' || !i.workspaceId) throw new GitError('Missing workspace')
-      await orca.host.call('workspace.open', { workspaceId: i.workspaceId })
+      await hosts.open(i.workspaceId, (workspaceId) => orca.host.call('workspace.open', { workspaceId }))
       return { opened: true }
     })
   )

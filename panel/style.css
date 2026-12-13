@@ -1532,6 +1532,21 @@ button.primary:disabled {
   font-size: 11px;
   color: var(--muted-fg);
 }
+.dialog .field-note {
+  font-size: 11px;
+  color: var(--c-new);
+  margin-top: -6px;
+}
+.dialog .field-note.error {
+  color: var(--c-conflict);
+}
+.dialog .field-note.hidden {
+  display: none;
+}
+.dialog button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
 .dialog .choices-label {
   font-size: 11px;
   color: var(--muted-fg);

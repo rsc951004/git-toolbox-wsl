@@ -295,7 +295,8 @@ function hideMenu() {
  * A small modal. Resolves null when cancelled.
  * @param {{ title: string; message?: string; input?: { value?: string; placeholder?: string; multiline?: boolean };
  *   checkbox?: { label: string; checked?: boolean }; choices?: { value: string; label: string; hint?: string }[];
- *   choice?: string; search?: string; choicesLabel?: string; ok?: string; danger?: boolean; cancel?: string | false }} o
+ *   choice?: string; search?: string; choicesLabel?: string;
+ *   fill?: (choice: string) => string; check?: (value: string, choice: string) => { error?: string; warning?: string }; ok?: string; danger?: boolean; cancel?: string | false }} o
  * @returns {Promise<{ value: string; checked: boolean; choice: string } | null>}
  */
 /** Popovers must not stay open over a dialog: they float above it and keep their own keyboard handling. */
@@ -326,7 +327,7 @@ function ask(o) {
       ? `<label><input type="checkbox" ${o.checkbox.checked ? 'checked' : ''} class="cb"/> ${esc(o.checkbox.label)}</label>`
       : ''
     modal.innerHTML = `<form class="dialog" role="dialog" aria-modal="true">
-      <h3>${esc(o.title)}</h3>${o.message ? `<p>${esc(o.message)}</p>` : ''}${input}${o.choicesLabel ? `<div class="choices-label">${esc(o.choicesLabel)}</div>` : ''}${search}${choices}${checkbox}
+      <h3>${esc(o.title)}</h3>${o.message ? `<p>${esc(o.message)}</p>` : ''}${input}${o.check ? '<div class="field-note hidden" role="status"></div>' : ''}${o.choicesLabel ? `<div class="choices-label">${esc(o.choicesLabel)}</div>` : ''}${search}${choices}${checkbox}
       <div class="buttons">${o.cancel === false ? '' : `<button type="button" class="cancel">${esc(o.cancel ?? 'Cancel')}</button>`}
       <button type="submit" class="${o.danger ? 'danger' : 'primary'}">${esc(o.ok ?? 'OK')}</button></div></form>`
     modal.classList.remove('hidden')
@@ -351,6 +352,10 @@ function ask(o) {
         field.focus()
         return
       }
+      if (!validate()) {
+        field?.focus()
+        return
+      }
       // A list with nothing picked (or everything filtered out) has no answer to give.
       if (o.choices && !$('input[name=choice]:checked', form)) {
         filter?.focus()
@@ -363,6 +368,41 @@ function ask(o) {
       })
     }
     const filter = /** @type {HTMLInputElement | null} */ ($('.choice-search', form))
+    const picked = () => /** @type {HTMLInputElement | null} */ ($('input[name=choice]:checked', form))?.value ?? ''
+    /** Shows what is wrong with the typed value, if anything; true when it can be submitted. */
+    const validate = () => {
+      if (!o.check || !field) return true
+      const { error, warning } = o.check(field.value.trim(), picked())
+      const note = $('.field-note', form)
+      note.textContent = error ?? warning ?? ''
+      note.classList.toggle('hidden', !(error || warning))
+      note.classList.toggle('error', !!error)
+      ;/** @type {HTMLButtonElement} */ ($('button[type=submit]', form)).disabled = !!error
+      return !error
+    }
+    // Picking from the list writes its name in the field, unless the person has typed their own.
+    let filled = ''
+    const fill = () => {
+      if (!o.fill || !field || (field.value && field.value !== filled)) return
+      field.value = filled = o.fill(picked())
+    }
+    $('.choices', form)?.addEventListener('change', () => {
+      fill()
+      validate()
+    })
+    // A mouse pick goes on to the name, caret at the end, ready for a suffix. Arrow keys stay in the list.
+    $('.choices', form)?.addEventListener('click', (e) => {
+      if (!o.fill || !field || !e.detail || !(/** @type {HTMLElement} */ (e.target).closest('label'))) return
+      e.preventDefault()
+      const radio = /** @type {HTMLInputElement} */ ($('input', /** @type {HTMLElement} */ (e.target).closest('label')))
+      radio.checked = true
+      fill()
+      validate()
+      field.focus()
+      field.setSelectionRange(field.value.length, field.value.length)
+    })
+    field?.addEventListener('input', validate)
+    validate()
     filter?.addEventListener('input', () => {
       const text = filter.value.trim().toLowerCase()
       let first = null
@@ -376,6 +416,7 @@ function ask(o) {
       }
       // Enter takes the first match; with none, nothing is chosen and the caller does nothing.
       if (text && first) first.checked = true
+      validate()
     })
     $('.cancel', form)?.addEventListener('click', () => done(null))
     modal.onmousedown = (e) => {
@@ -1759,6 +1800,13 @@ async function newBranch(start = 'HEAD', suggested = '') {
     search: 'Filter branches',
     choices,
     choice: base,
+    // A branch's own name, without the remote; a commit or a tag suggests none.
+    fill: (value) => b?.locals.find((x) => x.name === value)?.name ?? b?.remotes.find((x) => x.name === value)?.branch ?? '',
+    check: (name, from) => {
+      if (b?.locals.some((x) => x.name === name)) return { error: `A branch named "${name}" already exists. Change the name, for example "${name}_v2".` }
+      const twin = b?.remotes.find((x) => x.branch === name && x.name !== from)
+      return twin ? { warning: `"${twin.name}" already exists on the remote. The new branch will not track it.` } : {}
+    },
     checkbox: { label: 'Checkout branch', checked: true },
     ok: 'Create'
   })

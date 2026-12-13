@@ -35,6 +35,7 @@ the right sidebar under the branch icon.
 
 - Local branches (current and favourites first, `/` names grouped into folders), remotes and tags.
 - Incoming ↙ and outgoing ↗ commit counts against each branch's upstream; *gone* marks an upstream that was deleted.
+- **Pull from…** in the toolbar pulls any remote branch you pick into the current one, using the pull mode setting.
 - Click a branch to filter the log; double-click to check it out. The context menu has checkout, new branch, merge,
   rebase, update (fast-forward a branch that isn't checked out), push, rename, delete, favourites and "commits not in
   the current branch".

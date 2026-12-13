@@ -15,6 +15,8 @@ const ICONS = {
   search: '<circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 14 14"/>',
   fetch: '<path d="M8 2v8"/><path d="m4.5 6.5 3.5 3.5 3.5-3.5"/><path d="M3 13h10"/>',
   pull: '<path d="M3 3l7 7"/><path d="M10 4.5V10H4.5"/><path d="M3 13.5h10"/>',
+  pullFrom:
+    '<path d="M4.5 11.5a2.6 2.6 0 0 1-.5-5A4 4 0 0 1 11.8 6a2.8 2.8 0 0 1-.3 5.5"/><path d="M8 7.5v6"/><path d="m6 11.5 2 2 2-2"/>',
   push: '<path d="M4 12l7-7"/><path d="M5.5 5H11v5.5"/><path d="M3 14h10"/>',
   plus: '<path d="M8 3v10M3 8h10"/>',
   stash: '<rect x="2.5" y="3" width="11" height="3" rx="1"/><path d="M3.5 6v6.5h9V6"/><path d="M6.5 9h3"/>',
@@ -167,7 +169,7 @@ async function tryAct(op, args, opts) {
   }
 }
 
-const CONFLICT_OPS = new Set(['merge', 'pull', 'rebase', 'cherryPick', 'revert', 'stashPop', 'continue', 'skip'])
+const CONFLICT_OPS = new Set(['merge', 'pull', 'pullFrom', 'rebase', 'cherryPick', 'revert', 'stashPop', 'continue', 'skip'])
 
 /**
  * After a failed action: when it is one that stops on conflicts and the repository now has some, a short
@@ -186,6 +188,7 @@ const opLabel = (op) =>
   ({
     fetch: 'Fetch',
     pull: 'Update',
+    pullFrom: 'Pull from',
     push: 'Push',
     checkout: 'Checkout',
     createBranch: 'New branch',
@@ -292,7 +295,7 @@ function hideMenu() {
  * A small modal. Resolves null when cancelled.
  * @param {{ title: string; message?: string; input?: { value?: string; placeholder?: string; multiline?: boolean };
  *   checkbox?: { label: string; checked?: boolean }; choices?: { value: string; label: string; hint?: string }[];
- *   choice?: string; ok?: string; danger?: boolean; cancel?: string | false }} o
+ *   choice?: string; search?: string; ok?: string; danger?: boolean; cancel?: string | false }} o
  * @returns {Promise<{ value: string; checked: boolean; choice: string } | null>}
  */
 /** Popovers must not stay open over a dialog: they float above it and keep their own keyboard handling. */
@@ -310,8 +313,9 @@ function ask(o) {
         ? `<textarea rows="4" placeholder="${esc(o.input.placeholder)}">${esc(o.input.value)}</textarea>`
         : `<input type="text" spellcheck="false" placeholder="${esc(o.input.placeholder)}" value="${esc(o.input.value)}" />`
       : ''
+    const search = o.search ? `<input type="search" class="choice-search" spellcheck="false" placeholder="${esc(o.search)}" />` : ''
     const choices = o.choices
-      ? `<div class="choices">${o.choices
+      ? `<div class="choices${o.search ? ' scroll' : ''}">${o.choices
           .map(
             (c) =>
               `<label><input type="radio" name="choice" value="${esc(c.value)}" ${c.value === (o.choice ?? o.choices?.[0].value) ? 'checked' : ''}/> <span>${esc(c.label)}${c.hint ? `<small>${esc(c.hint)}</small>` : ''}</span></label>`
@@ -322,7 +326,7 @@ function ask(o) {
       ? `<label><input type="checkbox" ${o.checkbox.checked ? 'checked' : ''} class="cb"/> ${esc(o.checkbox.label)}</label>`
       : ''
     modal.innerHTML = `<form class="dialog" role="dialog" aria-modal="true">
-      <h3>${esc(o.title)}</h3>${o.message ? `<p>${esc(o.message)}</p>` : ''}${input}${choices}${checkbox}
+      <h3>${esc(o.title)}</h3>${o.message ? `<p>${esc(o.message)}</p>` : ''}${input}${search}${choices}${checkbox}
       <div class="buttons">${o.cancel === false ? '' : `<button type="button" class="cancel">${esc(o.cancel ?? 'Cancel')}</button>`}
       <button type="submit" class="${o.danger ? 'danger' : 'primary'}">${esc(o.ok ?? 'OK')}</button></div></form>`
     modal.classList.remove('hidden')
@@ -353,12 +357,27 @@ function ask(o) {
         choice: /** @type {HTMLInputElement | null} */ ($('input[name=choice]:checked', form))?.value ?? ''
       })
     }
+    const filter = /** @type {HTMLInputElement | null} */ ($('.choice-search', form))
+    filter?.addEventListener('input', () => {
+      const text = filter.value.trim().toLowerCase()
+      let first = null
+      for (const label of $$('.choices label', form)) {
+        const radio = /** @type {HTMLInputElement} */ ($('input', label))
+        const hit = radio.value.toLowerCase().includes(text)
+        label.classList.toggle('hidden', !hit)
+        radio.checked = false
+        if (hit) first ??= radio
+      }
+      // Enter takes the first match; with none, nothing is chosen and the caller does nothing.
+      if (first) first.checked = true
+    })
     $('.cancel', form)?.addEventListener('click', () => done(null))
     modal.onmousedown = (e) => {
       if (e.target === modal) done(null)
     }
     setTimeout(() => {
-      if (field) {
+      if (filter) filter.focus()
+      else if (field) {
         field.focus()
         field.select?.()
       } else /** @type {HTMLElement} */ ($('button[type=submit]', form)).focus()
@@ -1257,7 +1276,7 @@ async function loadStatus() {
   const before = state.conflictCount
   state.conflictCount = conflicts
   // pull --rebase --autostash and stash pop leave the stash in place when applying it conflicts.
-  if (conflicts && !status.inProgress && (state.lastOp === 'pull' || state.lastOp === 'stashPop')) state.stashConflict = true
+  if (conflicts && !status.inProgress && (['pull', 'pullFrom', 'stashPop'].includes(state.lastOp))) state.stashConflict = true
   else if (!conflicts && state.stashConflict) {
     state.stashConflict = false
     state.stashKept = !status.inProgress
@@ -1812,6 +1831,30 @@ async function pull() {
   await tryAct('pull', {}, { success: 'Project updated' })
 }
 
+async function pullFrom() {
+  const b = state.branches
+  const cur = b?.head.branch
+  if (!cur) {
+    toast('HEAD is detached', 'Check out a branch to pull into.', { error: true })
+    return
+  }
+  if (!b.remotes.length) {
+    toast('No remote branches', 'Add a remote or fetch first.', { error: true })
+    return
+  }
+  // The upstream first, then the most recently committed.
+  const upstream = b.locals.find((l) => l.name === cur)?.upstream
+  const sorted = [...b.remotes].sort((x, y) => (y.name === upstream) - (x.name === upstream) || y.date - x.date)
+  const r = await ask({
+    title: `Pull into ${cur}`,
+    search: 'Filter remote branches',
+    choices: sorted.map((x) => ({ value: x.name, label: x.name, hint: x.subject })),
+    ok: 'Pull'
+  })
+  if (!r?.choice) return
+  await tryAct('pullFrom', { ref: r.choice }, { success: `Pulled ${r.choice} into ${cur}` })
+}
+
 async function push(branch) {
   const b = state.branches
   const name = branch ?? b?.head.branch
@@ -2119,6 +2162,7 @@ function wire() {
       const a = b.dataset.act
       if (a === 'fetch') void fetchAll()
       else if (a === 'pull') void pull()
+      else if (a === 'pullFrom') void pullFrom()
       else if (a === 'push') void push()
       else if (a === 'newBranch') void newBranch('HEAD')
       else if (a === 'refresh') {

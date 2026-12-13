@@ -365,6 +365,14 @@ async function action(orca, repo, a) {
       return runGit(repo, ['fetch', '--all', '--prune', '--tags'], net)
     case 'pull':
       return runGit(repo, await pullArgs(orca), net)
+    case 'pullFrom': {
+      // Bring a chosen remote branch into the current one, the way the "Update (pull) mode" setting says.
+      const ref = assertRefName(a.ref, 'remote branch')
+      const known = await runGit(repo, ['rev-parse', '--verify', '--quiet', `refs/remotes/${ref}`], { okExitCodes: [0, 1] })
+      if (!known.trim()) throw new GitError(`Unknown remote branch: ${ref}`)
+      const { remote, branch } = splitRemoteName(ref, await remoteNames(repo))
+      return runGit(repo, [...(await pullArgs(orca)), remote, assertRefName(branch, 'branch')], net)
+    }
     case 'push': {
       const st = await status(repo)
       const args = ['push']

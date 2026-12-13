@@ -1443,6 +1443,7 @@ button.primary:disabled {
   word-break: break-word;
 }
 .dialog input[type='text'],
+.dialog input[type='search'],
 .dialog textarea {
   width: 100%;
   border: 1px solid var(--input);
@@ -1454,6 +1455,17 @@ button.primary:disabled {
 .dialog input[type='text']:focus,
 .dialog textarea:focus {
   border-color: var(--ring);
+}
+.dialog .choices.scroll {
+  max-height: 45vh;
+  overflow-y: auto;
+  flex-wrap: nowrap;
+}
+.dialog .choices.scroll label {
+  flex-shrink: 0;
+}
+.dialog .choices label.hidden {
+  display: none;
 }
 .dialog .choices {
   display: flex;

@@ -1,19 +1,21 @@
-# Git Toolbox for Orca
+# Git Toolbox WSL for Orca
 
 A full Git panel for [Orca](https://github.com/stablyai/orca). See every branch as a commit graph, inspect
 commits and diffs, stage and commit, resolve merge conflicts side by side, and switch between projects and worktrees without leaving Orca. It also keeps
 the current branch and its incoming and outgoing commits in the status bar, in the spirit of
 [GitToolBox](https://www.gittoolbox.com/).
 
+Git Toolbox WSL is a fork of [Git Toolbox](https://github.com/serhii-f8/orca-GitToolBox) by Serhii Fedorenko. The original project and this fork are licensed under MIT; see [LICENSE](LICENSE).
+
 ![Log view: branch tree, commit graph and commit details](media/log-dark.png)
 
 ## Install
 
 ```sh
-orca plugin install serhii-f8/orca-GitToolBox
+orca plugin install /path/to/git-toolbox-wsl
 ```
 
-Orca shows what the plugin asks for before it runs (see [Permissions](#permissions)). The Git panel then appears in
+The folder path is on the Orca host. Orca shows what the plugin asks for before it runs (see [Permissions](#permissions)). The Git panel then appears in
 the right sidebar under the branch icon.
 
 ## Features
@@ -85,9 +87,9 @@ the right sidebar under the branch icon.
 
 - **Status bar:** the current branch with ↑outgoing and ↓incoming counts and `*` for local changes. Click it to fetch.
 - **Background fetch:** every 15 minutes by default, with a notification when the current branch falls behind.
-- **Commands:** *Git Toolbox: Fetch*, *Update (Pull)* (`Mod+Shift+U`), *Push*, *Show Log*, *Show Changes* and
+- **Commands:** *Git Toolbox WSL: Fetch*, *Update (Pull)* (`Mod+Shift+U`), *Push*, *Show Log*, *Show Changes* and
   *Switch Project or Worktree*. The Show and Switch commands open the Git panel if it is hidden.
-- **Settings** (Settings → Plugins → Git Toolbox): fetch interval, status bar refresh, behind notifications, pull mode
+- **Settings** (Settings → Plugins → Git Toolbox WSL): fetch interval, status bar refresh, behind notifications, pull mode
   (merge, rebase or fast-forward only) and how many commits load per page.
 
 Refreshes after actions, fetches and window focus happen in the background: only what changed is redrawn, and
@@ -108,6 +110,8 @@ The plugin runs a Node worker on the Orca host that runs `git` in your workspace
 | `settings:own` | The settings above |
 
 ## How it works
+
+Projects on Orca’s **Ubuntu (WSL)** host are listed through Orca’s bundled CLI, and git runs inside the distro.
 
 `worker/main.mjs` runs git and answers the panel (`panel/app.js`) over Orca's plugin requests. When Orca runs on
 Windows and a workspace lives in WSL (`\\wsl.localhost\<distro>\...`), git runs inside the distro through

@@ -1,5 +1,5 @@
 /*
-  Git Toolbox panel.
+  Git Toolbox WSL panel.
   Chrome follows Orca's theme variables so the panel sits quietly in either theme; colour is spent
   in one place, the commit graph, and branch labels borrow the colour of their lane.
 */

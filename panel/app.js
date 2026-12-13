@@ -295,7 +295,7 @@ function hideMenu() {
  * A small modal. Resolves null when cancelled.
  * @param {{ title: string; message?: string; input?: { value?: string; placeholder?: string; multiline?: boolean };
  *   checkbox?: { label: string; checked?: boolean }; choices?: { value: string; label: string; hint?: string }[];
- *   choice?: string; search?: string; ok?: string; danger?: boolean; cancel?: string | false }} o
+ *   choice?: string; search?: string; choicesLabel?: string; ok?: string; danger?: boolean; cancel?: string | false }} o
  * @returns {Promise<{ value: string; checked: boolean; choice: string } | null>}
  */
 /** Popovers must not stay open over a dialog: they float above it and keep their own keyboard handling. */
@@ -318,7 +318,7 @@ function ask(o) {
       ? `<div class="choices${o.search ? ' scroll' : ''}">${o.choices
           .map(
             (c) =>
-              `<label><input type="radio" name="choice" value="${esc(c.value)}" ${c.value === (o.choice ?? o.choices?.[0].value) ? 'checked' : ''}/> <span>${esc(c.label)}${c.hint ? `<small>${esc(c.hint)}</small>` : ''}</span></label>`
+              `<label><input type="radio" name="choice" value="${esc(c.value)}" ${c.value === (o.choice ?? o.choices?.[0].value) ? 'checked' : ''}/> <span class="text">${esc(c.label)}${c.hint ? `<small>${esc(c.hint)}</small>` : ''}</span>${c.meta ? `<span class="meta">${esc(c.meta)}</span>` : ''}</label>`
           )
           .join('')}</div>`
       : ''
@@ -326,7 +326,7 @@ function ask(o) {
       ? `<label><input type="checkbox" ${o.checkbox.checked ? 'checked' : ''} class="cb"/> ${esc(o.checkbox.label)}</label>`
       : ''
     modal.innerHTML = `<form class="dialog" role="dialog" aria-modal="true">
-      <h3>${esc(o.title)}</h3>${o.message ? `<p>${esc(o.message)}</p>` : ''}${input}${search}${choices}${checkbox}
+      <h3>${esc(o.title)}</h3>${o.message ? `<p>${esc(o.message)}</p>` : ''}${input}${o.choicesLabel ? `<div class="choices-label">${esc(o.choicesLabel)}</div>` : ''}${search}${choices}${checkbox}
       <div class="buttons">${o.cancel === false ? '' : `<button type="button" class="cancel">${esc(o.cancel ?? 'Cancel')}</button>`}
       <button type="submit" class="${o.danger ? 'danger' : 'primary'}">${esc(o.ok ?? 'OK')}</button></div></form>`
     modal.classList.remove('hidden')
@@ -351,6 +351,11 @@ function ask(o) {
         field.focus()
         return
       }
+      // A list with nothing picked (or everything filtered out) has no answer to give.
+      if (o.choices && !$('input[name=choice]:checked', form)) {
+        filter?.focus()
+        return
+      }
       done({
         value: field?.value.trim() ?? '',
         checked: !!(/** @type {HTMLInputElement | null} */ ($('.cb', form))?.checked),
@@ -361,22 +366,24 @@ function ask(o) {
     filter?.addEventListener('input', () => {
       const text = filter.value.trim().toLowerCase()
       let first = null
+      const initial = o.choice ?? o.choices?.[0].value
       for (const label of $$('.choices label', form)) {
         const radio = /** @type {HTMLInputElement} */ ($('input', label))
         const hit = radio.value.toLowerCase().includes(text)
         label.classList.toggle('hidden', !hit)
-        radio.checked = false
+        radio.checked = !text && radio.value === initial
         if (hit) first ??= radio
       }
       // Enter takes the first match; with none, nothing is chosen and the caller does nothing.
-      if (first) first.checked = true
+      if (text && first) first.checked = true
     })
     $('.cancel', form)?.addEventListener('click', () => done(null))
     modal.onmousedown = (e) => {
       if (e.target === modal) done(null)
     }
     setTimeout(() => {
-      if (filter) filter.focus()
+      $('input[name=choice]:checked', form)?.closest('label')?.scrollIntoView({ block: 'nearest' })
+      if (filter && !field) filter.focus()
       else if (field) {
         field.focus()
         field.select?.()
@@ -1727,16 +1734,36 @@ async function checkout(ref, opts = {}) {
   }
 }
 
+const newestFirst = (refs) => [...refs].sort((x, y) => y.date - x.date)
+
+/** `start` is what the list has selected at first: the current branch, or what the menu was opened on. */
 async function newBranch(start = 'HEAD', suggested = '') {
-  const label = start === 'HEAD' ? state.branches?.head.branch ?? 'HEAD' : /^[0-9a-f]{40}$/.test(start) ? start.slice(0, 8) : start
+  const b = state.branches
+  const base = start === 'HEAD' ? b?.head.branch ?? 'HEAD' : start
+  const option = (x, hint) => ({ value: x.name, label: x.name, hint, meta: shortDate(x.date * 1000) })
+  const choices = [
+    ...newestFirst(b?.locals ?? [])
+      .sort((x, y) => Number(y.current) - Number(x.current))
+      .map((x) => option(x, x.current ? `Current · ${x.subject}` : x.subject)),
+    ...newestFirst(b?.remotes ?? []).map((x) => option(x, x.subject))
+  ]
+  // A commit, a tag or a detached HEAD is not in the branch list: it goes first.
+  if (!choices.some((c) => c.value === base)) {
+    const label = /^[0-9a-f]{40}$/.test(base) ? `Commit ${base.slice(0, 8)}` : base
+    choices.unshift({ value: base, label, hint: undefined, meta: undefined })
+  }
   const r = await ask({
-    title: `New branch from ${label}`,
+    title: 'New branch',
     input: { value: suggested, placeholder: 'feature/my-branch' },
+    choicesLabel: 'Based on',
+    search: 'Filter branches',
+    choices,
+    choice: base,
     checkbox: { label: 'Checkout branch', checked: true },
     ok: 'Create'
   })
   if (!r) return
-  await tryAct('createBranch', { name: r.value, start, checkout: r.checked }, { success: `Created ${r.value}` })
+  await tryAct('createBranch', { name: r.value, start: r.choice, checkout: r.checked }, { success: `Created ${r.value}` })
 }
 
 async function newTag(hash) {
@@ -1842,13 +1869,18 @@ async function pullFrom() {
     toast('No remote branches', 'Add a remote or fetch first.', { error: true })
     return
   }
-  // The upstream first, then the most recently committed.
+  // Newest commits first. Nothing is preselected: pulling merges, so the branch is always picked by hand.
   const upstream = b.locals.find((l) => l.name === cur)?.upstream
-  const sorted = [...b.remotes].sort((x, y) => (y.name === upstream) - (x.name === upstream) || y.date - x.date)
   const r = await ask({
     title: `Pull into ${cur}`,
     search: 'Filter remote branches',
-    choices: sorted.map((x) => ({ value: x.name, label: x.name, hint: x.subject })),
+    choices: newestFirst(b.remotes).map((x) => ({
+      value: x.name,
+      label: x.name,
+      hint: x.name === upstream ? `Tracked · ${x.subject}` : x.subject,
+      meta: shortDate(x.date * 1000)
+    })),
+    choice: '',
     ok: 'Pull'
   })
   if (!r?.choice) return

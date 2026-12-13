@@ -420,8 +420,12 @@ async function action(orca, repo, a) {
     case 'createBranch': {
       const name = assertRefName(a.name, 'branch name')
       const start = a.start ? assertRev(a.start) : 'HEAD'
-      if (a.checkout) return runGit(repo, ['checkout', '-b', name, start, '--'])
-      return runGit(repo, ['branch', name, start])
+      // Started from a remote branch under another name, git would still make that its upstream, and
+      // Update and Push would then act on the base branch. Only the same name tracks it.
+      const remoteRef = await runGit(repo, ['rev-parse', '--verify', '--quiet', `refs/remotes/${start}`], { okExitCodes: [0, 1] })
+      const track = remoteRef.trim() && splitRemoteName(start, await remoteNames(repo)).branch !== name ? ['--no-track'] : []
+      if (a.checkout) return runGit(repo, ['checkout', ...track, '-b', name, start, '--'])
+      return runGit(repo, ['branch', ...track, name, start])
     }
     case 'renameBranch':
       return runGit(repo, ['branch', '-m', assertRefName(a.from, 'branch'), assertRefName(a.to, 'new name')])

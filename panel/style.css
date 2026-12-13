@@ -1472,12 +1472,70 @@ button.primary:disabled {
   flex-direction: column;
   gap: 2px;
 }
-.dialog .choices label {
-  padding: 6px 8px;
+.dialog .choices.scroll {
+  max-height: 36vh;
+  overflow-y: auto;
+  flex-wrap: nowrap;
+  border: 1px solid var(--border);
   border-radius: var(--radius);
+  padding: 3px;
+}
+/* The radio stays for the keyboard and screen readers; the row itself shows the choice. */
+.dialog .choices input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.dialog .choices label {
+  position: relative;
+  flex-shrink: 0;
+  align-items: center;
+  padding: 6px 10px 6px 30px;
+  border-radius: calc(var(--radius) - 2px);
+}
+.dialog .choices label:hover {
+  background: var(--muted);
 }
 .dialog .choices label:has(input:checked) {
   background: var(--accent);
+}
+.dialog .choices label:has(input:checked)::before {
+  content: '';
+  position: absolute;
+  left: 12px;
+  top: calc(50% - 7px);
+  width: 5px;
+  height: 10px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.dialog .choices label:has(input:focus-visible) {
+  outline: 1px solid var(--ring);
+  outline-offset: -1px;
+}
+.dialog .choices label.hidden {
+  display: none;
+}
+.dialog .choices .text {
+  flex: 1;
+  min-width: 0;
+}
+.dialog .choices .text,
+.dialog .choices small {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dialog .choices .meta {
+  flex-shrink: 0;
+  font-size: 11px;
+  color: var(--muted-fg);
+}
+.dialog .choices-label {
+  font-size: 11px;
+  color: var(--muted-fg);
+  margin-bottom: -4px;
 }
 .dialog label {
   display: flex;

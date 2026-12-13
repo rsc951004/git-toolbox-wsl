@@ -1,4 +1,4 @@
-// Git Toolbox worker: answers the panel's git requests, keeps the status bar branch indicator
+// Git Toolbox WSL worker: answers the panel's git requests, keeps the status bar branch indicator
 // current and fetches in the background.
 import {
   DETAILS_FORMAT,
@@ -824,5 +824,6 @@ export default async function activate(orca) {
 
   await tracker.reschedule()
   const context = await orca.host.call('workspace.readContext').catch(() => null)
-  await tracker.focus(context)
+  // Not awaited: listing WSL hosts can take longer than Orca waits for a worker to be ready.
+  void tracker.focus(context)
 }

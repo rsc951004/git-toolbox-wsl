@@ -3,7 +3,7 @@
   "execution": "trusted-worker",
   "id": "git-toolbox-wsl",
   "name": "Git Toolbox WSL",
-  "version": "0.4.3",
+  "version": "0.5.0",
   "description": "A full Git panel for Orca: commit graph with branch labels, branch tree with incoming and outgoing counts, commit details and diffs, staging and commits, side-by-side merge conflict resolution, a project and worktree switcher, a status bar branch indicator and background fetch. It also handles projects on Orca's WSL hosts.",
   "license": "MIT",
   "repository": "https://github.com/rsc951004/git-toolbox-wsl",

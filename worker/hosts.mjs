@@ -34,11 +34,12 @@ function execCli(cli, args) {
 }
 
 /** Runner accepts the executable and arguments and returns stdout only. */
-export function createHosts({ platform = process.platform, runner = execCli, cli, log = () => {}, cacheMs = 5000 } = {}) {
+export function createHosts({ platform = process.platform, runner = execCli, cli, log = () => {}, onChange = () => {}, cacheMs = 5000 } = {}) {
   const executable = cli === undefined
     ? orcaCli(/** @type {any} */ (process).resourcesPath ?? path.win32.join(path.win32.dirname(process.execPath), 'resources'), platform)
     : cli
   let cached = []
+  let loaded = false
   let expires = 0
   let pending = null
   const logged = new Set()
@@ -89,18 +90,29 @@ export function createHosts({ platform = process.platform, runner = execCli, cli
     }))
     return lists.flat()
   }
-  function list() {
+  function refresh() {
     if (pending) return pending
-    if (Date.now() < expires) return Promise.resolve(cached)
     pending = load().catch((err) => {
       warn('listing', err)
       return []
     }).then((result) => {
+      const changed = loaded && JSON.stringify(result) !== JSON.stringify(cached)
       cached = result
+      loaded = true
       expires = Date.now() + cacheMs
+      if (changed) onChange()
       return result
     }).finally(() => { pending = null })
     return pending
+  }
+  /**
+   * Only the first call waits for the CLI (over a second). Later ones answer with the last list at once,
+   * and an expired one is read again behind them; onChange tells when that read found something new.
+   */
+  function list() {
+    if (!loaded) return refresh()
+    if (Date.now() >= expires) void refresh()
+    return Promise.resolve(cached)
   }
   async function open(id, openLocal) {
     const host = parseHostId(id)

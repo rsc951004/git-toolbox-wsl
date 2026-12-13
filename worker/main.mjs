@@ -745,7 +745,14 @@ function createStatusTracker(orca, hosts) {
 
 /** @type {import('orca/worker').Activate} */
 export default async function activate(orca) {
-  const hosts = createHosts({ log: (message) => orca.log(message) })
+  const hosts = createHosts({
+    log: (message) => orca.log(message),
+    // The list was answered from memory and has since changed: let the panel and the status bar catch up.
+    onChange: () => {
+      orca.panels.post('workspaces.updated', {})
+      void orca.host.call('workspace.readContext').catch(() => null).then((context) => tracker.focus(context))
+    }
+  })
   const tracker = createStatusTracker(orca, hosts)
 
   orca.panels.handle('repo.context', safe(() => listWorkspaces(orca, hosts)))

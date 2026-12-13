@@ -65,3 +65,29 @@ test('non-Windows does not invoke the CLI and opening routes by id', async () =>
   assert.deepEqual(calls[0], ['worktree', 'activate', '--worktree', `id:${tree.id}`, '--environment', env.id, '--json'])
   await assert.rejects(hosts.open(hostId(env.id, 'folder', 'folder'), () => {}), /folder workspaces cannot be opened/)
 })
+
+test('answers from memory while reading again, and reports only real changes', async () => {
+  const { runner } = fake()
+  let name = 'feature'
+  let hold: Promise<void> | null = null
+  const slow = async (cli: string, args: string[]) => {
+    if (args[0] !== 'worktree') return runner(cli, args)
+    await hold
+    return JSON.stringify({ ok: true, result: { worktrees: [{ ...tree, displayName: name }] } })
+  }
+  let changes = 0
+  const hosts = createHosts({ platform: 'win32', cli: 'orca.exe', runner: slow, cacheMs: 0, onChange: () => changes++ })
+  const settle = () => new Promise((r) => setTimeout(r, 10))
+  assert.equal((await hosts.list())[0].name, 'feature')
+  await hosts.list()
+  await settle()
+  assert.equal(changes, 0)
+  name = 'renamed'
+  let release = () => {}
+  hold = new Promise((r) => (release = r))
+  assert.equal((await hosts.list())[0].name, 'feature')
+  release()
+  await settle()
+  assert.equal(changes, 1)
+  assert.equal((await hosts.list())[0].name, 'renamed')
+})

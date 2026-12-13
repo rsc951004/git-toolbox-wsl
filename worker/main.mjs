@@ -19,6 +19,7 @@ import {
 import { conflictInfo, operationInProgress, readConflict, resolveSide, writeResolved } from './conflicts.mjs'
 import { revealPanel } from './reveal.mjs'
 import { createHosts } from './hosts.mjs'
+import { generateMessage } from './commitMessage.mjs'
 
 const MAX_DIFF_BYTES = 768 * 1024
 const NETWORK_TIMEOUT = 180_000
@@ -785,6 +786,27 @@ export default async function activate(orca) {
       if (repo === tracker.repo) void tracker.refresh()
       orca.panels.post('repo.changed', { repo, reason: i.op, from: ctx?.panel?.id ?? null })
       return { output: typeof output === 'string' ? output.trim().slice(0, 4000) : '' }
+    })
+  )
+
+  // The script asks an AI and can take minutes, longer than a panel request may: the answer is posted.
+  const generating = new Set()
+  orca.panels.handle(
+    'commit.generate',
+    safe(async (i) => {
+      const repo = repoOf(i)
+      const command = String((await orca.settings.get('commitMessageCommand')) ?? '').trim()
+      if (!command) throw new GitError('Set "Commit message script" in Settings → Plugins → Git Toolbox WSL')
+      if (!generating.has(repo)) {
+        generating.add(repo)
+        void generateMessage(repo, command)
+          .then(
+            (message) => orca.panels.post('commit.message', { repo, message }),
+            (err) => orca.panels.post('commit.message', { repo, error: err.message })
+          )
+          .finally(() => generating.delete(repo))
+      }
+      return { started: true }
     })
   )
 

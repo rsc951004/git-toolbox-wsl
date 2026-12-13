@@ -5,17 +5,17 @@ commits and diffs, stage and commit, resolve merge conflicts side by side, and s
 the current branch and its incoming and outgoing commits in the status bar, in the spirit of
 [GitToolBox](https://www.gittoolbox.com/).
 
-Git Toolbox WSL is a fork of [Git Toolbox](https://github.com/serhii-f8/orca-GitToolBox) by Serhii Fedorenko. The original project and this fork are licensed under MIT; see [LICENSE](LICENSE).
+Git Toolbox WSL is an independent project based on [Git Toolbox](https://github.com/serhii-f8/orca-GitToolBox) by Serhii Fedorenko. Both are licensed under MIT; see [LICENSE](LICENSE).
 
 ![Log view: branch tree, commit graph and commit details](media/log-dark.png)
 
 ## Install
 
 ```sh
-orca plugin install /path/to/git-toolbox-wsl
+orca plugin install rsc951004/git-toolbox-wsl
 ```
 
-The folder path is on the Orca host. Orca shows what the plugin asks for before it runs (see [Permissions](#permissions)). The Git panel then appears in
+Orca shows what the plugin asks for before it runs (see [Permissions](#permissions)). The Git panel then appears in
 the right sidebar under the branch icon.
 
 ## Features

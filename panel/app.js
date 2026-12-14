@@ -682,8 +682,8 @@ function renderBranchChip() {
     : b.head.branch
       ? '<span class="none" title="No upstream branch; Push sets one">local only</span>'
       : ''
-  chip.innerHTML = `${icon('branch')}<span class="bname">${esc(name)}</span>${track}`
-  chip.title = cur?.upstream ? `${name} tracks ${cur.upstream}` : name
+  chip.innerHTML = `${icon('branch')}<span class="bname">${esc(name)}</span>${track}${icon('chevronDown')}`
+  chip.title = `${cur?.upstream ? `${name} tracks ${cur.upstream}` : name}\nSwitch branch`
   chip.classList.remove('hidden')
 }
 
@@ -1947,6 +1947,31 @@ async function pull() {
   await tryAct('pull', {}, { success: 'Project updated' })
 }
 
+/** Branch picker behind the header chip: local branches, then remote ones without a local copy. */
+async function switchBranch() {
+  const b = state.branches
+  if (!b) return
+  const local = new Set(b.locals.map((l) => l.name))
+  // One list, newest commit first, whether the branch is local or only on a remote.
+  const all = [...b.locals.filter((x) => !x.current), ...b.remotes.filter((x) => !local.has(x.branch))]
+  const remote = new Set(b.remotes)
+  const r = await ask({
+    title: 'Switch branch',
+    search: 'Filter branches',
+    choices: newestFirst(all).map((x) => ({
+      value: `${remote.has(x) ? 'remote' : 'local'}:${x.name}`,
+      label: x.name,
+      hint: remote.has(x) ? `Remote · ${x.subject}` : x.subject,
+      meta: shortDate(x.date * 1000)
+    })),
+    choice: '',
+    ok: 'Checkout'
+  })
+  if (!r?.choice) return
+  const [kind, ...rest] = r.choice.split(':')
+  await checkout(rest.join(':'), { remote: kind === 'remote' })
+}
+
 async function pullFrom() {
   const b = state.branches
   const cur = b?.head.branch
@@ -2299,6 +2324,7 @@ function wire() {
   tree.addEventListener('dblclick', onTreeDblClick)
   tree.addEventListener('contextmenu', onTreeContext)
   $('#branchFilter').addEventListener('input', () => renderTree())
+  $('#branchChip').addEventListener('click', () => void switchBranch())
   $('#toggleBranches').addEventListener('click', () => {
     const open = $('#branchesPane').classList.toggle('open')
     $('#toggleBranches').classList.toggle('on', open)

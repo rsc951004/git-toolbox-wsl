@@ -18,7 +18,7 @@ import {
 } from './git.mjs'
 import { conflictInfo, operationInProgress, readConflict, resolveSide, writeResolved } from './conflicts.mjs'
 import { revealPanel } from './reveal.mjs'
-import { createHosts } from './hosts.mjs'
+import { createHosts, parseHostId } from './hosts.mjs'
 import { generateMessage } from './commitMessage.mjs'
 
 const MAX_DIFF_BYTES = 768 * 1024
@@ -147,13 +147,19 @@ async function listWorkspaces(orca, hosts) {
 }
 
 /**
- * readContext has no id or path, only the display name and branch, and several workspaces can
- * share both (every "master"). Returns every workspace that fits, best evidence first; callers
- * break ties with what they already show instead of guessing.
+ * Prefer the optional workspaceId from Orca. WSL entries use a wrapped CLI worktree id.
+ * Older hosts may omit it, so fall back to name and branch without guessing between clones.
  * @returns {string[]}
  */
 export function focusCandidates(workspaces, context) {
   if (!context) return []
+  if (context.workspaceId) {
+    const byId = workspaces.filter((w) => {
+      if (w.id === context.workspaceId) return true
+      try { return parseHostId(w.id)?.worktree === context.workspaceId } catch { return false }
+    })
+    if (byId.length) return byId.map((w) => w.id)
+  }
   const branch = (b) => (b ?? '').replace(/^refs\/heads\//, '')
   const byBoth = workspaces.filter(
     (w) => w.name === context.displayName && branch(w.branch) === branch(context.branch)

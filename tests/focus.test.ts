@@ -21,3 +21,12 @@ test('an ambiguous focus is not guessed; a preferred candidate breaks the tie', 
   assert.equal(matchFocused(ws, ctx, 'c'), null)
   assert.equal(matchFocused(ws, { displayName: 'feature', branch: 'feature' }), 'c')
 })
+
+test('workspaceId identifies clones before name and branch, including wrapped WSL ids', async () => {
+  const { hostId } = await import('../worker/hosts.mjs')
+  const clones = ['alpha', 'beta', 'gamma'].map((p) => ({ id: hostId('wsl:ubuntu', `${p}::/work`, 'git'), name: 'feature', branch: 'feature', path: `/${p}/work` }))
+  assert.deepEqual(focusCandidates(clones, { workspaceId: 'beta::/work', displayName: 'feature', branch: 'feature' }), [clones[1].id])
+  assert.deepEqual(focusCandidates(clones, { workspaceId: clones[2].id, displayName: 'old', branch: 'old' }), [clones[2].id])
+  assert.deepEqual(focusCandidates(clones, { displayName: 'feature', branch: 'feature' }), clones.map((w) => w.id))
+  assert.deepEqual(focusCandidates(clones, { workspaceId: 'unknown', displayName: 'feature', branch: 'feature' }), clones.map((w) => w.id))
+})

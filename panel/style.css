@@ -140,11 +140,13 @@ svg {
   border: 0;
   border-radius: var(--radius);
   background: transparent;
-  cursor: pointer;
   white-space: nowrap;
 }
-.switcher-btn:hover,
-.switcher-btn[aria-expanded='true'] {
+.switcher-btn[role="button"] {
+  cursor: pointer;
+}
+.switcher-btn[role="button"]:hover,
+.switcher-btn[role="button"][aria-expanded='true'] {
   background: var(--hover);
 }
 .switcher-btn .proj {
@@ -163,6 +165,11 @@ svg {
   content: '/';
   margin-right: 6px;
   opacity: 0.5;
+}
+.switcher-btn .focus-ambiguous {
+  color: var(--muted-fg);
+  font-size: 11px;
+  flex: none;
 }
 .switcher-btn .chev {
   color: var(--muted-fg);

@@ -101,6 +101,7 @@ const state = {
   workspacesSig: '',
   focusedId: /** @type {string | null | undefined} */ (undefined),
   follow: true,
+  ambiguousIds: /** @type {string[]} */ ([]),
   lastPickedId: /** @type {string | null} */ (null),
   pickSeq: 0,
   sig: { log: '', branches: '', status: '' },
@@ -514,6 +515,9 @@ async function loadWorkspaces() {
   state.workspaces = ctx.workspaces
   state.workspacesSig = listSig
 
+  const oldAmbiguous = state.ambiguousIds.join('\n')
+  if (ctx.hasContext) state.ambiguousIds = (ctx.candidates?.length > 1 ? ctx.candidates : [])
+  const ambiguityChanged = oldAmbiguous !== state.ambiguousIds.join('\n')
   const fid = resolveFocus(ctx)
   const firstLoad = state.focusedId === undefined
   let focusMoved = false
@@ -537,9 +541,9 @@ async function loadWorkspaces() {
     next = focused?.path ?? state.workspaces.find((w) => w.git)?.path ?? null
   }
   if (next !== state.repo) await setRepo(next)
-  else if (listChanged || focusMoved) renderSwitcherButton()
+  else if (listChanged || focusMoved || ambiguityChanged) renderSwitcherButton()
   if (!next) showFatal(new Error('Add a Git repository or worktree to Orca to see it here.'))
-  if ((listChanged || focusMoved) && switcherOpen()) renderSwitcherList()
+  if ((listChanged || focusMoved || ambiguityChanged) && switcherOpen()) renderSwitcherList()
 }
 
 function showFatal(err) {
@@ -2027,6 +2031,8 @@ async function push(branch) {
 
 const currentWs = () => state.workspaces.find((w) => w.path === state.repo)
 const switcherOpen = () => !$('#switcherPop').classList.contains('hidden')
+const canPickProject = () => !state.follow || state.ambiguousIds.length > 1
+let ambiguousOnly = false
 
 function renderSwitcherButton() {
   const w = currentWs()
@@ -2035,7 +2041,18 @@ function renderSwitcherButton() {
   $('.wt', btn).textContent = w ? w.name : ''
   // Orca names most worktrees after their branch, which the chip beside this button already shows.
   $('.wt', btn).classList.toggle('hidden', !w || w.name === w.project || w.name === state.branches?.head.branch)
-  btn.title = w ? `${w.project ?? ''} / ${w.name}\n${w.path}\nSwitch project or worktree (Ctrl/Cmd+K)` : 'Switch project or worktree (Ctrl/Cmd+K)'
+  const hint = state.follow && state.ambiguousIds.length > 1 ? 'Orca workspace is ambiguous; choose the project' : canPickProject() ? 'Switch project or worktree (Ctrl/Cmd+K)' : ''
+  btn.title = [w ? `${w.project ?? ''} / ${w.name}\n${w.path}` : 'Choose a repository', hint].filter(Boolean).join('\n')
+  $('.focus-ambiguous', btn).classList.toggle('hidden', !state.follow || state.ambiguousIds.length < 2)
+  $('.chev', btn).classList.toggle('hidden', !canPickProject())
+  if (!canPickProject()) {
+    for (const attr of ['role', 'tabindex', 'aria-haspopup', 'aria-expanded']) btn.removeAttribute(attr)
+  } else {
+    btn.setAttribute('role', 'button')
+    btn.setAttribute('tabindex', '0')
+    btn.setAttribute('aria-haspopup', 'dialog')
+    btn.setAttribute('aria-expanded', String(switcherOpen()))
+  }
 }
 
 /** Workspaces grouped by project, filtered by the search text. */
@@ -2043,6 +2060,7 @@ function switcherGroups() {
   const q = $('#switcherFilter').value.trim().toLowerCase()
   const groups = new Map()
   for (const w of state.workspaces) {
+    if (ambiguousOnly && !state.ambiguousIds.includes(w.id)) continue
     const project = w.project ?? 'Not a Git repository'
     const hay = `${project} ${w.name} ${w.branch ?? ''}`.toLowerCase()
     if (q && !q.split(/\s+/).every((t) => hay.includes(t))) continue
@@ -2077,7 +2095,7 @@ function renderSwitcherList() {
       html.push(
         `<div class="sw-item${current ? ' current' : ''}${w.git ? '' : ' disabled'}" role="option" aria-selected="${current}" data-i="${i}" title="${esc(w.path)}">` +
           `<span class="ico">${icon(w.main ? 'folder' : 'branch')}</span>` +
-          `<span class="nm">${esc(w.name)}</span>${branch}` +
+          `<span class="nm">${esc(w.name)}${w.project && w.name !== w.project ? ` — ${esc(w.project)}` : ''}</span>${branch}` +
           `${focused ? '<span class="here" title="Open in Orca now">in Orca</span>' : ''}` +
           `<span class="spacer"></span>${current ? `<span class="tick">${icon('check')}</span>` : ''}` +
           (w.git && !focused ? `<button class="icon go" data-open="${i}" title="Open this workspace in Orca" aria-label="Open in Orca">${icon('open')}</button>` : '') +
@@ -2098,14 +2116,15 @@ function markSwitcherActive() {
   el?.scrollIntoView({ block: 'nearest' })
 }
 
-function openSwitcher() {
+function openSwitcher(onlyAmbiguous = false) {
+  ambiguousOnly = onlyAmbiguous && state.follow && state.ambiguousIds.length > 1
   const pop = $('#switcherPop')
   const btn = $('#switcher')
   const r = btn.getBoundingClientRect()
   pop.style.left = `${Math.max(6, r.left)}px`
   pop.style.top = `${r.bottom + 4}px`
   pop.classList.remove('hidden')
-  btn.setAttribute('aria-expanded', 'true')
+  if (canPickProject()) btn.setAttribute('aria-expanded', 'true')
   $('#switcherFilter').value = ''
   renderSwitcherList()
   $('#switcherFilter').focus()
@@ -2115,7 +2134,7 @@ function openSwitcher() {
 
 function closeSwitcher() {
   $('#switcherPop').classList.add('hidden')
-  $('#switcher').setAttribute('aria-expanded', 'false')
+  if (canPickProject()) $('#switcher').setAttribute('aria-expanded', 'false')
 }
 
 async function pickWorkspace(w, { openInOrca = false } = {}) {
@@ -2144,17 +2163,26 @@ function wireSwitcher() {
     state.stashesOpen = localStorage.getItem('gtb.stashesOpen') !== '0'
   } catch {}
   $('#followFocus').checked = state.follow
+  renderSwitcherButton()
   $('#followFocus').addEventListener('change', (e) => {
     state.follow = /** @type {HTMLInputElement} */ (e.target).checked
     try {
       localStorage.setItem('gtb.follow', state.follow ? '1' : '0')
     } catch {}
+    renderSwitcherButton()
     if (state.follow) {
       const f = state.workspaces.find((w) => w.id === state.focusedId && w.git)
       if (f && f.path !== state.repo) void pickWorkspace(f)
     }
   })
-  $('#switcher').addEventListener('click', () => (switcherOpen() ? closeSwitcher() : openSwitcher()))
+  const toggleSwitcher = () => { if (canPickProject()) switcherOpen() ? closeSwitcher() : openSwitcher(state.follow) }
+  $('#switcher').addEventListener('click', toggleSwitcher)
+  $('#switcher').addEventListener('keydown', (e) => {
+    if (canPickProject() && (e.key === 'Enter' || e.key === ' ')) {
+      e.preventDefault()
+      toggleSwitcher()
+    }
+  })
   $('#switcherFilter').addEventListener('input', renderSwitcherList)
   $('#switcherFilter').addEventListener('keydown', (e) => {
     const n = switcherItems.length
@@ -2175,7 +2203,7 @@ function wireSwitcher() {
     } else if (e.key === 'Escape') {
       e.preventDefault()
       closeSwitcher()
-      $('#switcher').focus()
+      ;(canPickProject() ? $('#switcher') : $('#branchChip')).focus()
     }
   })
   $('#switcherList').addEventListener('click', (e) => {

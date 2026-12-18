@@ -11,7 +11,7 @@ const port = Number(process.argv[3] ?? 4777)
 const { default: activate } = await import(join(pluginDir, 'worker/main.mjs'))
 
 const name = basename(TESTBED)
-const workspaces = [
+let workspaces = [
   { id: 'w-main', kind: 'worktree', name, path: TESTBED, branch: 'refs/heads/main' },
   { id: 'w-wt', kind: 'worktree', name: `${name}-wt`, path: `${TESTBED}-wt`, branch: 'refs/heads/wt-branch' },
   { id: 'w-nogit', kind: 'folder', name: 'not-a-repo', path: '/', branch: null }
@@ -99,6 +99,7 @@ http.createServer(async (req, res) => {
     if (url === '/__setting') { const b = await body(req); return json(res, { v: settings[b.k] }) }
     // ---- test controls
     if (url === '/__cmd') { const { id } = await body(req); note('cmd', id); try { await commands[id]?.(); return json(res, { ok: !!commands[id], commands: Object.keys(commands) }) } catch (e) { return json(res, { error: e.message }) } }
+    if (url === '/__workspaces') { const b = await body(req); workspaces = b.workspaces; context = b.context; fireChanged(); return json(res, { ok: true }) }
     if (url === '/__ctx') { const b = await body(req); context = b.context; fireChanged(); return json(res, { ok: true }) }
     if (url === '/__set') { const b = await body(req); Object.assign(settings, b); for (const f of settingsListeners) f(b); return json(res, { ok: true }) }
     if (url === '/__log') { const since = Number(new URL(req.url, 'http://x').searchParams.get('since') ?? 0); return json(res, log.filter((l) => l.t > since)) }

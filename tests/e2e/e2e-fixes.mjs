@@ -3,7 +3,9 @@
 // against the testbed from make-testbed.sh. usage: node e2e-fixes.mjs [plugin-dir]
 import { launch, TESTBED } from './browser.mjs'
 import { spawn, execFileSync } from 'node:child_process'
-import { writeFileSync } from 'node:fs'
+import { writeFileSync, mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import assert from 'node:assert/strict'
 
 const plugin = process.argv[2] ?? new URL('../..', import.meta.url).pathname
@@ -14,11 +16,35 @@ await new Promise((r) => server.stdout.once('data', r))
 const browser = await launch()
 const page = await browser.newPage({ viewport: { width: 1200, height: 800 } })
 const errors = []
+let clonesDir
 page.on('pageerror', (e) => errors.push(e.message))
 const ok = (m) => console.log('ok -', m)
 try {
   await page.goto('http://localhost:4791/')
   await page.waitForSelector('#rows .row', { timeout: 20000 })
+
+  // The project is a label while following Orca, and a selector when following is disabled.
+  assert.equal(await page.locator('#switcher').getAttribute('role'), null)
+  assert.equal(await page.locator('#switcher').getAttribute('tabindex'), null)
+  assert.match(await page.locator('#switcher').getAttribute('title'), new RegExp(TB))
+  await page.click('#switcher')
+  assert.equal(await page.isVisible('#switcherPop'), false)
+  await page.keyboard.press('Control+k')
+  await page.waitForSelector('#switcherPop:not(.hidden)')
+  await page.uncheck('#followFocus')
+  await page.focus('#switcherFilter')
+  await page.keyboard.press('Escape')
+  assert.equal(await page.locator('#switcher').getAttribute('role'), 'button')
+  await page.click('#switcher')
+  assert.equal(await page.isVisible('#switcherPop'), true)
+  await page.check('#followFocus')
+  await page.focus('#switcherFilter')
+  await page.keyboard.press('Escape')
+  assert.equal(await page.locator('#switcher').getAttribute('role'), null)
+  await page.click('#branchChip')
+  assert.equal(await page.isVisible('#switcherPop'), false)
+  await page.keyboard.press('Escape')
+  ok('project label follows Orca and becomes a selector when following is disabled')
 
   const from = Number(process.env.FROM ?? 1)
   if (from <= 1) {
@@ -144,6 +170,31 @@ try {
   await page.waitForSelector('#switcherPop:not(.hidden)', { timeout: 15000 })
   ok('a command run before the panel loads opens its view when the panel starts')
 
+  // Three clones share the same worktree name and branch, with no usable workspaceId.
+  await page.focus('#switcherFilter')
+  await page.keyboard.press('Escape')
+  clonesDir = mkdtempSync(join(tmpdir(), 'gtb-clones-'))
+  const clones = ['alpha', 'beta', 'gamma'].map((name, i) => {
+    const path = join(clonesDir, name)
+    execFileSync('git', ['clone', '-q', TB, path])
+    return { id: `clone-${i}`, kind: 'worktree', name: 'same-worktree', path, branch: 'main' }
+  })
+  const postControl = (url, data) => fetch(`http://localhost:4791/${url}`, { method: 'POST', body: JSON.stringify(data) })
+  await postControl('__workspaces', { workspaces: clones, context: { displayName: 'same-worktree', branch: 'main' } })
+  await page.waitForFunction(() => document.querySelector('#switcher').getAttribute('role') === 'button')
+  await page.click('#switcher')
+  await page.waitForFunction(() => document.querySelectorAll('#switcherList .sw-item').length === 3)
+  for (const project of ['alpha', 'beta', 'gamma']) assert.match(await page.textContent('#switcherList'), new RegExp(project))
+  await page.locator('#switcherList .sw-item').filter({ hasText: 'beta' }).click()
+  await page.waitForFunction(() => document.querySelector('#switcher').title.includes('/beta'))
+  await postControl('__ctx', { context: { displayName: 'same-worktree', branch: 'main' } })
+  await page.waitForTimeout(600)
+  assert.match(await page.locator('#switcher').getAttribute('title'), /\/beta/)
+  await postControl('__ctx', { context: { workspaceId: 'clone-2', displayName: 'same-worktree', branch: 'main' } })
+  await page.waitForFunction(() => document.querySelector('#switcher').title.includes('/gamma'))
+  assert.equal(await page.locator('#switcher').getAttribute('role'), null)
+  ok('ambiguous clones can be chosen and a later workspaceId follows the exact clone')
+
   assert.deepEqual(errors, [])
   ok('no page errors')
 } catch (err) {
@@ -152,5 +203,6 @@ try {
   throw err
 } finally {
   await browser.close()
+  if (clonesDir) rmSync(clonesDir, { recursive: true, force: true })
   server.kill()
 }

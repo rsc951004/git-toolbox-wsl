@@ -67,7 +67,7 @@ const esc = (s) =>
 const LANE = 14
 const ROW_H = 26
 // Lane colours: saturated enough to read on dark and light Orca themes, distinct at a glance.
-const COLORS = ['#e0a82e', '#9d6ff0', '#26a69a', '#ef6c4d', '#4f8ff7', '#5fb04a', '#e05fa8', '#c98a3c', '#2fa8d4', '#8a8ae6']
+const COLORS = Array.from({ length: 10 }, (_, i) => `var(--lane-${i})`)
 
 const state = {
   workspaces: [],
@@ -1030,9 +1030,9 @@ const laneColor = (i) => COLORS[i % COLORS.length]
 
 /** A lane segment from (x1,y1) to (x2,y2): straight when vertical, an S-curve when it changes lane. */
 function seg(x1, y1, x2, y2, color) {
-  if (x1 === x2) return `<path d="M${x1} ${y1}V${y2}" stroke="${color}"/>`
+  if (x1 === x2) return `<path d="M${x1} ${y1}V${y2}" style="stroke:${color}"/>`
   const ym = (y1 + y2) / 2
-  return `<path d="M${x1} ${y1}C${x1} ${ym} ${x2} ${ym} ${x2} ${y2}" stroke="${color}"/>`
+  return `<path d="M${x1} ${y1}C${x1} ${ym} ${x2} ${ym} ${x2} ${y2}" style="stroke:${color}"/>`
 }
 
 function graphSvg(row, commit, isHead) {
@@ -1050,11 +1050,11 @@ function graphSvg(row, commit, isHead) {
   const cx = x(row.col)
   const c = laneColor(row.color)
   if (isHead) {
-    s += `<circle cx="${cx}" cy="${mid}" r="6.5" fill="${c}" fill-opacity=".22" stroke="none"/><circle cx="${cx}" cy="${mid}" r="4" fill="${c}" stroke="var(--bg)" stroke-width="1.5"/>`
+    s += `<circle cx="${cx}" cy="${mid}" r="6.5" style="fill:${c}" fill-opacity=".22" stroke="none"/><circle cx="${cx}" cy="${mid}" r="4" style="fill:${c};stroke:var(--bg)" stroke-width="1.5"/>`
   } else if (commit.parents.length > 1) {
-    s += `<circle cx="${cx}" cy="${mid}" r="3.4" fill="var(--bg)" stroke="${c}" stroke-width="2"/>`
+    s += `<circle cx="${cx}" cy="${mid}" r="3.4" style="fill:var(--bg);stroke:${c}" stroke-width="2"/>`
   } else {
-    s += `<circle cx="${cx}" cy="${mid}" r="3.6" fill="${c}" stroke="var(--bg)" stroke-width="1.2"/>`
+    s += `<circle cx="${cx}" cy="${mid}" r="3.6" style="fill:${c};stroke:var(--bg)" stroke-width="1.2"/>`
   }
   return s + '</svg>'
 }

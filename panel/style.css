@@ -6,19 +6,19 @@
 :root {
   --bg: var(--orca-background, #18191c);
   --fg: var(--orca-foreground, #e3e4e8);
-  --card: var(--orca-card, #212226);
-  --muted: var(--orca-muted, #26282c);
+  --card: color-mix(in srgb, var(--fg) 5%, var(--bg));
+  --muted: color-mix(in srgb, var(--fg) 8%, var(--bg));
   --muted-fg: var(--orca-muted-foreground, #8d9097);
-  --accent: var(--orca-accent, #2c2f35);
+  --accent: color-mix(in srgb, var(--fg) 12%, var(--bg));
   --accent-fg: var(--orca-accent-foreground, #f2f3f5);
   --primary: var(--orca-primary, #e3e4e8);
   --primary-fg: var(--orca-primary-foreground, #18191c);
-  --secondary: var(--orca-secondary, #2a2c31);
+  --secondary: color-mix(in srgb, var(--fg) 10%, var(--bg));
   --secondary-fg: var(--orca-secondary-foreground, #e3e4e8);
-  --border: var(--orca-border, #2c2e33);
-  --input: var(--orca-input, #3a3d43);
+  --border: color-mix(in srgb, var(--fg) 14%, var(--bg));
+  --input: color-mix(in srgb, var(--fg) 16%, var(--bg));
   --ring: var(--orca-ring, #6f9cff);
-  --popover: var(--orca-popover, #222428);
+  --popover: color-mix(in srgb, var(--fg) 6%, var(--bg));
   --popover-fg: var(--orca-popover-foreground, #e3e4e8);
   --danger: var(--orca-destructive, #e5534b);
   --radius: var(--orca-radius, 6px);

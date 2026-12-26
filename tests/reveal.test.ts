@@ -22,3 +22,10 @@ test('orcaCli finds the CLI next to the app and never falls back to PATH', () =>
   assert.equal(orcaCli('/opt/Orca/resources', 'linux', has([])), null)
   assert.equal(orcaCli(undefined, 'linux', has(['/bin/orca'])), null)
 })
+
+test('orcaCli finds the CLI above the runtime that runs the worker', () => {
+  const cli = 'C:\\Orca\\resources\\bin\\orca.exe'
+  const runtime = 'C:\\Orca\\resources\\runtime\\bun-aot\\orca-runtime.exe'
+  assert.equal(orcaCli(undefined, 'win32', (f) => f === cli, runtime), cli)
+  assert.equal(orcaCli(undefined, 'win32', (f) => f === cli, 'C:\\Orca\\Orca.exe'), cli)
+})

@@ -20,17 +20,26 @@ export function pluginKeyFor(root, id) {
 
 /**
  * Orca's CLI inside the running app, or null when it cannot be found. Never a bare `orca` from PATH:
- * on Linux that is usually the screen reader.
+ * on Linux that is usually the screen reader. Since Orca 1.4.321 the worker may run on a runtime of its
+ * own (`resources/runtime/bun-aot/orca-runtime`) with no `process.resourcesPath`, so the app's
+ * resources folder is also looked for above the running executable.
  * @param {string | undefined} resourcesPath Electron's process.resourcesPath
  * @param {NodeJS.Platform} platform
+ * @param {(file: string) => boolean} exists
+ * @param {string} execPath
  */
-export function orcaCli(resourcesPath, platform = process.platform, exists = existsSync) {
-  if (!resourcesPath) return null
-  const join = platform === 'win32' ? path.win32.join : path.posix.join
+export function orcaCli(resourcesPath, platform = process.platform, exists = existsSync, execPath = process.execPath) {
+  const { join, dirname, basename } = platform === 'win32' ? path.win32 : path.posix
   const names = platform === 'win32' ? ['orca.exe'] : ['orca', 'orca-ide']
-  for (const name of names) {
-    const file = join(resourcesPath, 'bin', name)
-    if (exists(file)) return file
+  const folders = resourcesPath ? [resourcesPath] : []
+  for (let dir = dirname(execPath); dir !== dirname(dir); dir = dirname(dir)) {
+    folders.push(basename(dir).toLowerCase() === 'resources' ? dir : join(dir, 'resources'))
+  }
+  for (const folder of folders) {
+    for (const name of names) {
+      const file = join(folder, 'bin', name)
+      if (exists(file)) return file
+    }
   }
   return null
 }

@@ -36,7 +36,7 @@ function execCli(cli, args) {
 /** Runner accepts the executable and arguments and returns stdout only. */
 export function createHosts({ platform = process.platform, runner = execCli, cli, log = () => {}, onChange = () => {}, cacheMs = 5000 } = {}) {
   const executable = cli === undefined
-    ? orcaCli(/** @type {any} */ (process).resourcesPath ?? path.win32.join(path.win32.dirname(process.execPath), 'resources'), platform)
+    ? orcaCli(/** @type {any} */ (process).resourcesPath, platform)
     : cli
   let cached = []
   let loaded = false
